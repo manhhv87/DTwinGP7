@@ -8,7 +8,7 @@ training runs and analyzes the trial records.
 The repository accompanies the article "Calibration-Anchored and Wide-Range Synthetic Training Data
 for Vision-Based Pick-and-Place: Paired Physical Trials in a Digital-Twin Robot Cell". The data of
 the article, including the trained detector weights, are on Zenodo:
-https://doi.org/10.5281/zenodo.XXXXXXX.
+https://doi.org/10.5281/zenodo.24936049.
 
 ## The cell
 
@@ -34,7 +34,7 @@ https://doi.org/10.5281/zenodo.XXXXXXX.
 | `scripts/` | Command-line entry points, numbered by workflow step |
 | `tools/` | Controller diagnostics, touch test and blinded campaign runner |
 | `config/` | Cell layout, experiment settings, calibration, pose lists and generator profile |
-| `models/` | Robot, cell and part meshes, and the part textures used for rendering |
+| `models/` | Robot, cell and part meshes, the part textures used for rendering, and the three deployed detector checkpoints |
 | `examples/` | Example robot job and app program |
 | `tests/` | Test suite (pytest) |
 
@@ -161,13 +161,13 @@ python train.py --device 0
 ## License
 
 GNU Affero General Public License v3.0 (see `LICENSE`). The detector runs on Ultralytics YOLO,
-which is also licensed under the AGPL-3.0, and the checkpoints in `models/` derive from Ultralytics
-YOLOv8s-seg under the same license. The GP7 link meshes in `models/gp7_links/` come from the
-ROS-Industrial package `motoman_gp7_support` and keep its BSD-3-Clause license (see
+which is also licensed under the AGPL-3.0. The checkpoints in `models/` derive from Ultralytics
+YOLOv8s-seg and are licensed under the AGPL-3.0. The GP7 link meshes in `models/gp7_links/` come
+from the ROS-Industrial package `motoman_gp7_support` and keep its BSD-3-Clause license (see
 `models/gp7_links/LICENSE`).
 
 ## Citation
 
 If you use this software, please cite the article above and the data record:
 Pham MQ, Pham TM, Do N, Hoang MV (2026) DTwinGP7-data, version 1.0.0. Zenodo.
-https://doi.org/10.5281/zenodo.XXXXXXX
+https://doi.org/10.5281/zenodo.24936049

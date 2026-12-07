@@ -23,8 +23,8 @@ python scripts/make_top_textures.py --yolo DTwinGP7-data/real
 ```
 
 The checkpoints are the unchanged `best.pt` files of their training runs, also published in
-`weights.zip` of the Zenodo record. The metadata of every trial run records the SHA-256 of the
-checkpoint it used:
+`weights.zip` of the Zenodo record. The metadata file of every cell run in `cell_records.zip`
+records the SHA-256 of the checkpoint it used (`provenance.model.sha256`):
 
 - `e2_seed1_best.pt`: `52e25b0349d1586b45f7a0077e4b38479d845621435e85722555ea65cf5e702a`
 - `e3_anchored.pt`: `6d5e2d7bf969f05163a325d2c10d582302850ca0f893f737fc8dce45902a9f95`
