@@ -50,13 +50,14 @@ The camera driver (`pyrealsense2`) is needed only with a D455 attached; simulati
 without it. Rendering runs in a separate environment with BlenderProc 2.8.0 (Blender 4.2.1), and
 training runs on a Linux GPU machine with Ultralytics.
 
-The detector weights are in `weights.zip` of the Zenodo record. Copy them into `models/`:
+The three deployed detector checkpoints are in `models/`. They are the same files as in
+`weights.zip` of the Zenodo record:
 
-| Zenodo file | Copy to |
-|---|---|
-| `DTwinGP7-data/weights/real_only/seed1/best.pt` | `models/e2_seed1_best.pt` |
-| `DTwinGP7-data/weights/anchored_k4/seed2/best.pt` | `models/e3_anchored.pt` |
-| `DTwinGP7-data/weights/wide_range/seed2/best.pt` | `models/e3_wide.pt` |
+| File | Zenodo file | Trained on |
+|---|---|---|
+| `models/e2_seed1_best.pt` | `DTwinGP7-data/weights/real_only/seed1/best.pt` | Real images only |
+| `models/e3_anchored.pt` | `DTwinGP7-data/weights/anchored_k4/seed2/best.pt` | Real images and the anchored synthetic set (kappa 4) |
+| `models/e3_wide.pt` | `DTwinGP7-data/weights/wide_range/seed2/best.pt` | Real images and the wide-range synthetic set |
 
 `config/experiment.yaml` points to `models/e2_seed1_best.pt`; `--model-path` selects another file.
 
@@ -160,7 +161,8 @@ python train.py --device 0
 ## License
 
 GNU Affero General Public License v3.0 (see `LICENSE`). The detector runs on Ultralytics YOLO,
-which is also licensed under the AGPL-3.0. The GP7 link meshes in `models/gp7_links/` come from the
+which is also licensed under the AGPL-3.0, and the checkpoints in `models/` derive from Ultralytics
+YOLOv8s-seg under the same license. The GP7 link meshes in `models/gp7_links/` come from the
 ROS-Industrial package `motoman_gp7_support` and keep its BSD-3-Clause license (see
 `models/gp7_links/LICENSE`).
 
