@@ -5,7 +5,7 @@ twin. It runs the physical and simulated cell, captures and checks the image dat
 camera to the robot, renders calibration-anchored synthetic training images, packages detector
 training runs and analyzes the trial records.
 
-The repository accompanies the article "Calibration-Anchored and Wide-Range Synthetic Training Data
+The repository accompanies the article "Calibration-Anchored versus Wide-Range Synthetic Training Data
 for Vision-Based Pick-and-Place: Paired Physical Trials in a Digital-Twin Robot Cell". The data of
 the article, including the trained detector weights, are on Zenodo:
 https://doi.org/10.5281/zenodo.24936049.
