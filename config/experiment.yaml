@@ -1,0 +1,138 @@
+robot_name: Yaskawa GP7
+calibration_path: config/calibration/T_base_camera.npy
+# Per-class correction of the pick height, used only once the reason has been
+# measured. Empty means that no class gets special treatment. The plastic box needs no
+# added height: the table_safety_margin_mm clearance to the table top or the support
+# keeps it within the height range that ran without collisions.
+class_pick_z_bias_mm: {}
+place_position:
+- 500.0
+- -350.0
+- 150.0
+# Thresholds of the three motion refusals, shared by every class. The measured
+# top-face height must not be more than height_tolerance_mm below the lowest height of
+# the class; the share of mask pixels with valid depth must reach
+# min_depth_valid_frac; and the long side of the measured top-face rectangle must
+# match one size of the class within size_tolerance_mm; the short side is not judged
+# because it does not change where a finger comes down. height_tolerance_mm also sets
+# a floor for the commanded height: the command does not go lower than the lowest
+# height of the class minus this threshold. Over 55 trials measured on 12 and
+# 14/10/2026 that floor lifted no trial; a floor at the nominal height lifted 36.
+height_tolerance_mm: 20.0
+# 0.15: in development session B3 on 14/10/2026, 14 successful picks of flat-lying
+# inox had shares from 0.299 to 0.991, so any threshold of 0.3 or more wrongly rejects
+# pickable trials.
+# This threshold only catches masks with almost no depth; detecting a wrong height
+# measurement is the job of the other two rules.
+min_depth_valid_frac: 0.15
+size_tolerance_mm: 40.0
+# Drop a detection when 0.3 or more of its mask pixels return depth close to the table
+# top (within 5 mm): a mask spilling onto the table beside the part, or a false
+# detection on the paper cards. On the labelled real set with depth, genuine isolated inox
+# reached at most 0.223; a height test (top band or median below the class floor)
+# wrongly rejects 103 of 842 inox. Such a detection is still kept when the rest
+# of its mask, once the pixels close to the table are removed, fits the class-size
+# rectangle (IoU 0.5 or more) and passes the shape check: the mask lies on the part
+# and only spills onto the card beside it, as on 23/10 (P0038, P0096: 0.38 to 0.48).
+table_share_max: 0.3
+# Refuse the trial when the class-size rectangle fitted to the mask can slide more
+# than 10 mm along its long side with no change in overlap: the mask then leaves the
+# grasp center undetermined along the axis the jaws close on. On 22/10 (check-2210
+# run 1, trial 3) an inox mask spilling past the end of the box allowed a slide of 49
+# to 50 mm, center off by 31.8 mm; over 76 genuine detections the slide was at most
+# 7 mm.
+fit_plateau_max_mm: 10.0
+# Every fixed-job cycle must start and end at the HOME taught on the teach pendant
+# (taught_home_joints_deg in the real block), within this tolerance.
+home_tolerance_deg: 0.5
+# Stacked parts are released this much higher: the real heights exceed the nominal
+# values (inox 41.5 against 40; carton 120 measured 125.4), so releasing at exactly
+# the computed height would press the part into the table by 1.8 to 6.6 mm. Flat-lying
+# parts do not need this margin.
+stack_release_margin_mm: 8.0
+# 100 mm, chosen on 20/10/2026 from geometry, telemetry, and the reach of the cell.
+# Lower bound: at P001 the jaw tips, 23.9 mm below the commanded point, are still
+# 76 mm above the measured top face; over 131 telemetry cycles the segment from HOME
+# to P001 never went below P001. Upper bound: the tallest stack is the wood box on the
+# metal box, measured at 237.8 mm. At 200 mm the top of the wrist reaches the height
+# of the camera's optical center at P0219 (card 12, right below the camera) and the
+# arm is only 10 mm short of its maximum reach on the x 625 row; at 100 mm these
+# margins are 102.8 mm and 79.6 mm. A part lifted off its support moves across at the
+# height of P001 and only then goes straight down at the place point (P003 is not lower
+# than P001), so it does not need to clear the tallest stack.
+approach_height_mm: 100.0
+return_home_after_success: false
+speed_joint_deg_s: 60.0
+speed_linear_mm_s: 80.0
+yaw_offset_deg: 90
+gripper_do_index: 10
+gripper_delay_s: 0.5
+inter_trial_delay_s: 1.0
+detection_timeout_s: 2.0
+model_path: models/e2_seed1_best.pt
+conf_threshold: 0.5
+robot_ip: 192.168.1.100
+real:
+  # 3.2: the closing axis of the jaws is off the commanded angle by -3.2 ± 0.3 deg,
+  # measured directly on 21/10/2026 over 19 trials of the 15:09 reference block (edges
+  # of the two jaw bars in the camera image at grasp, against the tool angle computed
+  # from telemetry; scatter 0.20 deg). The two plates that carry the jaw bars sit at
+  # -2.9 and -3.5 deg, so most of the offset is in the gripper. The two jaw bars are
+  # not parallel (-3.8 and -2.6 deg), rotate a further 2 to 4 deg when gripping, and
+  # their rest angle changed by about 1.2 deg between two runs on the same day: they
+  # must be squared and fastened firmly to the gripper, then checked with a ruler in
+  # TEACH mode. Images of released parts do not give the offset: a part does not align
+  # itself with the jaws but only rotates partly.
+  yaw_offset_deg: 3.2
+  table_top_z_mm: null
+  # 35: minimum clearance from the commanded point (the controller's tool center
+  # point) to the table top or the top of the support, shared by every class and also
+  # applied to the place point P2. The jaw tips sit below the commanded point: the
+  # forward kinematics of the joint angles logged on 14/10/2026 lie 23.6 to 23.9 mm
+  # below the commanded P0 over 38 picks. Trials commanded at 34.9 mm or more did not
+  # collide; trial 45, commanded at about 25 mm, raised collision alarm 4315 when the
+  # gripper closed.
+  table_safety_margin_mm: 35.0
+  # HOME taught on the teach pendant (P004), read from the telemetry of 14 and
+  # 15/10/2026: the robot rests in exactly this pose, within 0.006 deg, in 5 of 6
+  # runs. If P004 is taught again, this line must be updated, otherwise every cycle is
+  # refused for not being at HOME.
+  taught_home_joints_deg: [-86.481, -17.385, -21.274, 0.0, -86.115, 91.775]
+  grasp_depth_offset_mm: 0.0
+  # Reject RGB-D target-height estimates that differ too far from the
+  # measured physical variants in class_sizes_mm.
+  place_height_tolerance_mm: 20.0
+  class_heights_mm:
+    carton: 80.0
+    plastic_box: 30.0
+    wood_box: 150.0
+    metal_box: 85.0
+    inox_box: 40.0
+  class_sizes_mm:
+    carton:
+    - - 180
+      - 120
+      - 120
+    - - 180
+      - 100
+      - 80
+    plastic_box:
+    - - 180
+      - 140
+      - 30
+    wood_box:
+    - - 190
+      - 190
+      - 150
+    metal_box:
+    - - 190
+      - 135
+      - 85
+    inox_box:
+    - - 180
+      - 85
+      - 40
+  # 3.2: equal to yaw_offset_deg, so that the jaws are aligned with the x axis at
+  # release and the part lands straight whether or not it turns with the jaws (see
+  # yaw_offset_deg).
+  place_yaw_deg: 3.2

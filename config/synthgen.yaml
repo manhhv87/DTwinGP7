@@ -1,0 +1,570 @@
+# Synthetic data generation config (calibration-anchored domain randomization).
+# Used by scripts/20_generate_synth.py through src/synthgen/anchored_config.py.
+#
+# Principles (matching the anchored sampling rule and the "factors" table in the paper):
+#   - "Anchored" factors: distributions CENTERED on the calibrated/measured values of the cell,
+#     width = κ·σ. σ is taken preferably from config/calibration/T_base_camera_sigma.json (bootstrap,
+#     scripts/02_run_calibration.py --bootstrap 200); the sigma_* values below are only a FALLBACK when
+#     that file is missing.
+#   - "Free" factors: drawn THE SAME WAY in BOTH the anchored and the blind mode, at every κ and in
+#     every E5 arm. They are the task variables (object pose, object count) and the factors that neither
+#     the calibration nor any measurement pins down, drawn within physical bounds or bounds accepted by
+#     the condition check: exposure gain (exposure section), luminaire placement, how the luminaires
+#     share the light, and the overhead share of the light (lighting section).
+#   - The two recipes differ ONLY in the measured factors: camera extrinsics (and intrinsics), light
+#     level and luminaire color around the fitted profile, table color, object appearance; wide-range is
+#     wider than anchored at every κ.
+#   - --mode blind: fixed wide bounds from the blind_* keys and a different material recipe; it still
+#     uses the SAME camera reference T_BC and intrinsics. It is therefore not a control that is
+#     independent of the calibration, nor one that differs in a single uncertainty source.
+
+camera:
+  # Intrinsics anchor: the MEASURED values of the cell's own camera, read from T_base_camera_meta.json
+  # of the 18/09/2026 calibration (D455, 1280x720 color stream).
+  intrinsics:
+    fx: 645.007
+    fy: 644.202
+    ppx: 647.286
+    ppy: 368.784
+    width: 1280
+    height: 720
+  # Fallback σ when T_base_camera_sigma.json is missing (units mm / deg / px)
+  sigma_trans_mm: [2.0, 2.0, 2.0]
+  sigma_rot_deg: [0.5, 0.5, 0.5]
+  sigma_intrinsics_px: 2.0
+  # Blind: fixed wide ranges (uniform ±)
+  blind_trans_mm: 100.0
+  blind_rot_deg: 10.0
+  blind_intrinsics_px: 30.0
+
+lighting:
+  # Light of the HARD CONDITION (every E3-E5 trial): 600 mm panel luminaires above the cell (Blender
+  # area lights, visible in mirror surfaces) plus a tinted overhead (Blender world) that gets brighter
+  # toward +x following hard_profile.overhead (shape measured on the inox mirror in E2 frames,
+  # irradiance on horizontal surfaces kept); hard_profile.luminaire_lights builds them. The model comes
+  # from the mirror top of the inox box in the training images (118 appearances, standard light): one
+  # saturated luminaire with the angular size of a 600 x 630 mm panel at 1850 mm above the table; the
+  # overhead outside the luminaire is 0.27 times as bright as the table top, tint (0.886, 1, 0.852). In
+  # the hard condition the cell lights are off: the black strip reflects no luminaire, the inox mirror
+  # never saturates, and the far part of the table is 1.5-1.8 times as bright as the card area (standard
+  # 0.6-0.9), so the remaining source is on the far side of the table. Its position and the overhead
+  # share of the light CANNOT be measured from the available images (checked on 05/11/2026).
+  #
+  # MEASURED factors, anchored around the profile and wider in wide-range at EVERY κ: light level,
+  # luminaire color, overhead tint. FREE factors, drawn alike in both recipes, at every κ and in every
+  # E5 arm (including the illumination arm), because no measurement pins them down: luminaire placement,
+  # how the luminaires share the light, the overhead share of the light (along with the exposure gain,
+  # exposure section). The E5 illumination arm only fixes the light level and color at the profile.
+  #
+  # Condition in which the light level was fitted: the --lighting label of the trial (every E3-E5 trial
+  # logs dim). Other labels are refused (anchored_config.LIGHTING_CONDITION_SCALE only has dim).
+  anchor_condition: dim
+  # LIGHT LEVEL: irradiance (luminance-weighted, render units) at the center of the card block
+  # reference_point_mm on the table top; the overhead carries part of it, the luminaires the rest.
+  # FITTED on 05/11/2026 with scripts/fit_hard_profile.py in the nominal layout (one luminaire in the
+  # middle of the ranges below, x 1950, y -50, height 1850 mm; overhead share 0.487, the geometric mean
+  # of its range): the rendered empty table gives a card brightness in the condition check (median luma
+  # of the 32 px blocks of the card area) equal to the mean of the two sessions e2-target-1 (90.4) and
+  # e2-target-2 (104.0) taken in linear light, 97.5. The cards carry an albedo tied to the object color
+  # scale (background.standard_table_rgb).
+  # The D455 captures in AUTO exposure mode, so this is a fit to what the camera outputs in the state of
+  #   the condition check (sensor.gain = 1), not the true irradiance in lux.
+  anchor_irradiance: 1.0707
+  reference_point_mm: [572.7, 20.0]
+  anchor_color_temp_k: 5000.0
+  # Anchored: light level = anchor_irradiance × exp(η), η ~ N(0, (κ·0.20)²), so always positive; color
+  # temperature of each luminaire 5000 K + N(0, (κ·300)²); overhead tint × exp(N(0, (κ·0.04)²)) per
+  # channel.
+  sigma_intensity_frac: 0.20
+  sigma_color_temp_k: 300.0
+  overhead_tint_rgb: [0.886, 1.0, 0.852]
+  sigma_overhead_tint: 0.04
+  # Free: 600 x 600 mm panels, 1700-2000 mm above the table top (uniform). One luminaire at x 1100-2800,
+  # y -500..400 mm (far side of the table: the irradiance map of the 29/10 image under the
+  # hard-condition lights rises toward the far side, which does not pin down the source), plus, with
+  # probability 0.5, one more luminaire anywhere at x 0-2800, y -1500..1500; the luminaires share the
+  # part of the light that does not come from the overhead according to Dirichlet(1, ..., 1).
+  luminaire_size_mm: [600.0, 600.0]
+  luminaire_height_mm: [1700.0, 2000.0]
+  far_luminaire_x_mm: [1100.0, 2800.0]
+  far_luminaire_y_mm: [-500.0, 400.0]
+  extra_luminaire_probability: 0.5
+  extra_luminaire_x_mm: [0.0, 2800.0]
+  extra_luminaire_y_mm: [-1500.0, 1500.0]
+  # Share of the irradiance at the cards carried by the overhead, log-uniform: 0.25 (room dimmed along
+  # with the cell) to 0.95 (only the cell lights off, room unchanged); the standard condition measured
+  # 0.33. These are PHYSICAL bounds; this range and the second luminaire were chosen after looking at
+  # the previous candidate on the validation set (no value was fitted to validation images),
+  # so the range was not set blind.
+  overhead_share_range: [0.25, 0.95]
+  # Wide-range: light level = anchor_irradiance × f, f log-uniform in this range. The log center is 1
+  # because the light level is the irradiance at the cards itself; ln(P95/P5) 3.95 against 2.63 for
+  # anchored κ = 4. The color of each luminaire is uniform in the color temperature range; overhead
+  # tint exp(U(-0.5, 0.5)) per channel, no measured values used.
+  blind_intensity_rel_range: [0.111, 9.0]
+  blind_color_temp_range_k: [2500.0, 9000.0]
+  blind_overhead_tint_log: 0.5
+
+background:
+  # Every color in this file is a measured 8-bit sRGB value divided by 255 (sRGB-encoded, NOT linear);
+  # the renderer converts it to linear before passing it to the Blender Base Color. Passed straight
+  # in, the sRGB values render dark colors several times too bright (plastic box (43, 83, 100) against
+  # the measured (8, 38, 57)).
+  #
+  # Bare gray table in the standard condition, MEASURED on 12/09/2026 on 16 empty-table images (middle
+  # area of the table top): median sRGB (150, 151, 150), image-to-image deviation 0.049. Every object
+  # color in objects.materials was measured on the same kind of image, so this table is the ORIGIN OF
+  # THE ALBEDO SCALE: under light that renders the table as exactly (150, 151, 150), each object renders
+  # as exactly its measured color. No E3-E5 experiment runs on the bare table top, so the renderer does
+  # not use this value; scripts/fit_hard_profile.py uses it to tie in the scale of the white cards (see
+  # hard_profile.cards).
+  standard_table_rgb: [0.588, 0.592, 0.588]
+  # COLOR OF THE GREEN SHEET above the black strip (the half of the table where objects are placed) in
+  # the hard condition: the sampler draws the table color of every scene around this value; the half of
+  # the table below the strip follows hard_profile.table.lower_sheet_ratio. FITTED on 05/11/2026 with
+  # scripts/fit_hard_profile.py on two empty-table images of the condition check, of e2-target-1
+  # (02/11) and e2-target-2 (03/11), in the Zenodo record as
+  # DTwinGP7-data/cell/sessions/<session>/empty_table_check/empty_table.png. The rendered empty table
+  # gives a median color of the 32 px blocks of the upper half equal to the mean of the two sessions
+  # taken in linear light, sRGB (13.7, 23.9, 16.2) over 255. The two sessions give G shares of 0.449
+  # and 0.453 and brightness 17.7 and 22.1; the fitted image gives 0.444 and 20.0. Fitted under the
+  # nominal light of the lighting section (far panel luminaires plus the overhead).
+  anchor_albedo_rgb: [0.1137, 0.1845, 0.1414]
+  # Image-to-image deviation, keeping the RATIO of the standard condition: 0.049 on a mean color of 0.59
+  # is 0.083 times the color; the sampler divides sigma_albedo by the mean of anchor_albedo_rgb
+  # (0.1466), hence 0.083 x 0.1466. The two hard-condition check images are only one pair, not enough to
+  # estimate a deviation of their own.
+  sigma_albedo: 0.0122
+  # Has no effect: the static planes render purely diffuse (the renderer drops the specular layer),
+  # because their brightness is fitted as a whole. The key stays for the sampler schema.
+  anchor_roughness: 0.8
+  # Wide-range: each channel uniform in this range. These are sRGB-encoded values, so the range already
+  # covers the fitted sheet color above (linear 0.004-0.89 per channel).
+  blind_albedo_range: [0.05, 0.95]
+
+objects:
+  # class_name -> mesh (path relative to the repo root). The 5 boxes of the paper dataset.
+  #
+  # THIS ORDER IS CANONICAL: it must match auto_label.DEFAULT_CLASS_NAMES and
+  # dataset_check.EXPECTED_NAMES. With a different order the model still trains but swaps classes at run
+  # time; dataset_check exists precisely to catch that error.
+  #
+  # Meshes built with scripts/gen_product_meshes.py from DIMENSIONS MEASURED WITH CALIPERS
+  # (length × width × height, mm), measured on 2026-09-11:
+  #     carton        180×120×120 and 180×100× 80 (2 sizes)
+  #     plastic_box   180×140× 30     wood_box   190×190×150
+  #     metal_box     190×135× 85     inox_box   180× 85× 40
+  # The carton class has two real boxes of different sizes, so it takes a LIST of meshes; the scene
+  # generator picks one size for each object placement, and both carry the carton label. The heights
+  # here feed the plane depth mode directly (z_from_ground_plane), so a wrong mesh means a wrong grasp
+  # point.
+  #
+  # Sim/demo also uses a separate bottle/cup/bolt/tray set (detector.DEFAULT_CLASS_NAMES), NOT relevant
+  # here.
+  classes:
+    carton:      ["models/objects/carton_large.stl", "models/objects/carton_small.stl"]
+    plastic_box: "models/objects/plastic_box.stl"
+    wood_box:    "models/objects/wood_box.stl"
+    metal_box:   "models/objects/metal_box.stl"
+    inox_box:    "models/objects/inox_box.stl"
+  class_ids:
+    carton: 0
+    plastic_box: 1
+    wood_box: 2
+    metal_box: 3
+    inox_box: 4
+  # Size [length, width, height] mm of each mesh, exactly the caliper values above (length along the
+  # mesh X axis, bottom at z = 0; a test compares them with the STL files). Used for the
+  # rotated-rectangle overlap check and for the top-face height of the support when stacking.
+  mesh_sizes_mm:
+    models/objects/carton_large.stl: [180.0, 120.0, 120.0]
+    models/objects/carton_small.stl: [180.0, 100.0, 80.0]
+    models/objects/plastic_box.stl:  [180.0, 140.0, 30.0]
+    models/objects/wood_box.stl:     [190.0, 190.0, 150.0]
+    models/objects/metal_box.stl:    [190.0, 135.0, 85.0]
+    models/objects/inox_box.stl:     [180.0, 85.0, 40.0]
+  # Number of PLACEMENT SPOTS on the table per scene: one object, or a support with another object on
+  # top (a stack counts as one spot). The footprints of the spots do not overlap. The object-center
+  # region below already equals the card grid plus the 15 mm tolerance (130 mm deep in x), so it cannot
+  # be widened while keeping the geometry of the real trials. Measured on 3000 scenes, 200 draws per
+  # spot: with three spots, 28.5% of second and third spots found no free pose and only 43% of scenes
+  # got all three; with two spots, 0.4% of second spots were dropped. Hence the limit of two. A real
+  # pick trial has exactly one spot (one object or one stacked pair).
+  count_range: [1, 2]
+  # Class of the FIRST object and of its support: counted over poses 1-200 of
+  # config/pose_lists/hard_v2.csv and std_v2.csv (the two lists agree row by row in class_hint and
+  # stack_on; a test recounts from both files). single = number of unstacked rows, stacked_on = number
+  # of rows per support class (the support is placed on the card first, the called object lies on top).
+  # 200 rows in total: inox 100 (50%), each other class 25; 40 stacked rows (20%). Objects after the
+  # first still pick their class uniformly. The carton size is picked 50/50 in every role, as in the
+  # <list>_carton.csv files (scripts/28_make_carton_sizes.py splits the sizes in half within each role
+  # group).
+  first_object_mix:
+    carton:      {single: 21, stacked_on: {plastic_box: 4}}
+    plastic_box: {single: 19, stacked_on: {wood_box: 6}}
+    wood_box:    {single: 20, stacked_on: {metal_box: 5}}
+    metal_box:   {single: 21, stacked_on: {inox_box: 4}}
+    inox_box:    {single: 79, stacked_on: {plastic_box: 5, metal_box: 5, carton: 5, wood_box: 6}}
+  # The center of the object on top is offset from the center of its support by at most this much per
+  # axis: placement tolerance ±15 mm. The angle of the support
+  # is not called in the trials, so it is drawn independently.
+  stack_offset_mm: 15.0
+  # PLACEMENT region (placement envelope): where objects are placed in real picks, shared by three
+  # places: the card grid (22_make_pose_lists.py, 15 mm margin = placement tolerance), the failure bins
+  # of the failure-driven loop (21_mine_failures.py), and the object positions in the synthetic images.
+  # Computed from the 18/09/2026 hand-eye calibration (camera at x = 638.6 mm after the touch-test
+  # correction of 24/09/2026, 712.7 mm above the table), KEEPING the camera and the dataset UNCHANGED.
+  # Two limits squeeze it:
+  #   - near the robot: below x ~ 510, tall objects and two-level stacks (up to 235 mm) are cut off at
+  #     the image edge;
+  #   - far side: above x ~ 640, the approach pose 200 mm above a 235 mm stack exceeds the GP7 reach
+  #     with a 180-190 mm tool (flange to the bottom of the gripper reported as ~180 mm, 21/09/2026).
+  # Checked for every class, every stack type, every 5 deg angle, plus the ±15 mm tolerance: smallest
+  # image margin 8.6 px (14 px before the touch-test correction of 24/09/2026; the camera nadir moved
+  # 4 mm away from the robot), at card (525, -160). IK solves all 300 poses of both lists with the
+  # 178 mm tool measured on 24/09/2026, and with 180 mm. Dataset: 50-65% of the objects of each class,
+  # in all four sets train/val/standard test/hard test, lie at x >= 510, so this region is within the
+  # real-image distribution.
+  # The v1 pose lists use 277..562 x ±390, derived from a camera model estimated before the
+  # calibration and off by ~100 mm.
+  region_x_mm: [510.0, 640.0]
+  region_y_mm: [-175.0, 215.0]
+  table_z_mm: 593.9              # table top, world frame: z_top_mm of table_plane.json, 18/09/2026
+  yaw_range_deg: [-90.0, 90.0]
+
+  # Appearance of each class. WITHOUT this block every object renders the same whitish gray, and the
+  # synthetic data teaches the detector nothing about product color.
+  #
+  # DIELECTRIC classes (carton, plastic, wood): albedo_rgb is the color on the albedo scale of this file
+  # (bare standard table 0.305 linear), plus a dielectric specular layer with F0 0.04 that the renderer
+  # multiplies by render.reflectance_scale.
+  # APPEARANCE OF ALL FIVE CLASSES (albedo_rgb of the dielectrics, f0_rgb of the metals) FITTED on
+  # 06/11/2026 on the E2 pick-trial frames in the hard condition: e2-target-1 (02/11) and e2-target-2
+  # (03/11/2026), unstacked objects, 6 rows per class of config/pose_lists/hard_v2.csv (3 per session;
+  # unstacked rows in the two sessions: carton 10/11, plastic 10/9, wood 11/9, metal 10/11, inox 39/40).
+  # Rendered at the measured position and angle (list yaw + 90 deg: the 0 mark of the card along base
+  # +y, the long side of the mesh along +x) of those rows, under the nominal light of the profile
+  # (scripts/fit_hard_profile.nominal_light), with the background and cards of the profile unchanged.
+  # Measure: the WHOLE TOP FACE, mask projected from the pose geometry, shrunk by 8 px (15 px on rows
+  # with only the card center), on the render also cut by instance: median linear luminance divided by
+  # the median of the upper half of the bare sheet in the same frame; colors R/G, B/G are face means.
+  # Per channel the model is r = S + D·p (p = linear albedo or F0; a second render pass sets p = 0 to
+  # get S), and p is solved so that the median of the per-row synthetic/real ratio is 1; re-rendering
+  # all 30 rows at the solved values matches the model (deviation up to 0.2 %) and the real median (log
+  # brightness deviation -0.004 to +0.047). Cross-check between the two sessions (fit one session,
+  # predict the rows of the other, reported only): log brightness deviation carton -0.04/+0.05, wood
+  # -0.17/+0.17, plastic -0.01/+0.10, metal -0.16/+0.17, inox -0.19/+0.19. No val, test, or E3-E5 image
+  # enters the fit. The rendered top face is uniform, the real one is not: p10 and p90 of the rendered
+  # face differ from the real ones (log) by carton +0.16/-0.19, wood +0.16/-0.12, plastic +0.50/-0.24,
+  # inox +0.34/-0.18, metal +1.04/-0.75.
+  # AFTERWARDS (06/11/2026), same 30 rows and same measure:
+  #   inox: the shaped overhead (hard_profile.overhead) darkens the mirror by a factor of 0.94 on
+  #     average on those rows, so F0 is divided by 0.94: (0.5287, 0.5941, 0.4528); re-render median
+  #     deviation +0.01, p10/p90 +0.20/-0.09.
+  #   metal: tin box with rounded corners r 28.8 mm (mesh), FLAT lid (E2 depth images: middle 83.1 mm,
+  #     near the edge 83.7-84.5), highlight fixed in the middle of the lid at every position (the
+  #     highlight center does not move toward the camera nadir: slopes 0.000 ± 0.014 and
+  #     -0.020 ± 0.012), so it is a surface property, not the reflection of a domed lid. face_pattern:
+  #     p = floor + (1 - floor) exp(-(a/sa)² - (b/sb)²) over the top face (a, b mm along the mesh X, Y
+  #     axes); the renderer multiplies F0 by p / mean of p over the face rectangle (2.79 times in the
+  #     middle) and the coat weight by p. (floor, sa, sb) FITTED to three ratios of the 21 real metal
+  #     rows: p10/median 0.332, p90/median 2.249, brightness at a = L/4 over brightness at b = W/4:
+  #     1.322, using the render law measured on one pass (R = S·p + D·(m + 0.40·F0·m²), S/D 0.236):
+  #     floor comes out at 0 (bound), sa 77.0, sb 42.4 mm; F0 is the face mean, re-solved for median and
+  #     color: (0.2389, 0.2631, 0.2543). Re-render log deviation p10/median/p90 +0.06/-0.01/+0.04
+  #     (uniform face: +1.04/-0.00/-0.75), color R/G +0.001, B/G -0.003.
+  #   carton, wood, plastic: unchanged (deviation changes <= 0.01). The real brightness of the diffuse
+  #     classes also rises with x faster than the render (real +0.16-0.18, render +0.05-0.10 log per
+  #     100 mm): a limit of the far-luminaire model, not of the objects.
+  # The measure is the whole face: a 17 px block at the center of the top face (the measure of the
+  # 05/11/2026 fit) falls on the metal highlight (F0 0.57-0.61, whole box rendered bright).
+  # THE THREE DIELECTRIC CLASSES RE-FITTED the same day with the top-face textures
+  # (top_textures below): same 30 rows, same S pass (p = 0, the texture does not change the specular
+  # layer), D pass rendered with textures (one texture per object, drawn as the sampler does), solved as
+  # above; re-render of 15 frames at the solved values: log deviation of median brightness carton +0.02,
+  # plastic +0.04, wood +0.00; p10/p90 of the rendered face against the real one carton +0.14/-0.14,
+  # wood +0.03/-0.05, plastic +0.40/-0.24 (measured on 8-bit images with noise like the real images:
+  # carton +0.07/-0.09, wood +0.01/-0.03, plastic +0.16/-0.04). Metal and inox kept.
+  #   carton: linear (0.1228, 0.0741, 0.0245); without textures (0.1226, 0.0730, 0.0242). Image
+  #     color (8-bit) in the standard-condition images of 12/09/2026: (101, 81, 56).
+  #   wood: linear (0.2145, 0.1512, 0.0520); without textures (0.2190, 0.1556, 0.0526). Image
+  #     color (8-bit) measured on 12/09/2026: (120, 105, 74).
+  #   plastic: G, B linear (0.0031, 0.0135); without textures (0.0030, 0.0157). The R channel is
+  #     OUT OF RANGE: the dielectric specular layer alone already gives 1.27 times the real R, so R sits
+  #     at the bound 0, written as 0.0001 (the smallest step of a 4-digit value) to keep the
+  #     positive-albedo rule of the sampler; the rendered plastic is still redder than the real one
+  #     (R/G 1.35 times). Roughness 0.2 and 0.5 do not bring R/G into the real interquartile range
+  #     either (tried 05/11/2026).
+  # ALL FIVE CLASSES RE-FITTED ON THE COMBINED MODEL (06/11/2026): top-face textures + rounded metal
+  # box with face_pattern + shaped overhead, same 30 E2 rows, same whole-top-face measure. Passes B
+  # (all albedos, F0 = 0) and A (values of the fits above) re-rendered on the combined model (the
+  # overhead changes the dielectric specular layer); for each class three parameters are solved so
+  # that the median (over the 6 paired rows) of the log brightness deviation, of R/G, and of B/G are
+  # all 0 (metal: curvature k 0.40 as above). Pass C (15 frames at the values below) matches the model
+  # to within 0.3 %, with log deviation from real p10/median/p90, R/G, B/G (linear; 8-bit images with
+  # noise in parentheses): carton +0.12/-0.00/-0.17, -0.00/+0.00 (+0.05/-0.00/-0.11); wood
+  # +0.02/+0.00/-0.06, -0.00/-0.00 (-0.00/-0.01/-0.04); plastic +0.37/+0.00/-0.28, +0.35/+0.00
+  # (+0.12/-0.01/-0.08); metal +0.07/-0.00/+0.05, +0.00/+0.00 (+0.05/-0.00/+0.05); inox
+  # +0.19/-0.00/-0.11, -0.00/-0.00 (+0.13/+0.00/-0.07). The plastic R channel is still at the bound
+  # (the specular layer alone gives 1.27 times the real R), so plastic G, B are solved for brightness
+  # and B/G. Cross-check between the two sessions (fit one session, predict the other; brightness):
+  # carton -0.05/+0.05, inox -0.07/+0.07, metal -0.20/+0.20, plastic -0.09/+0.08, wood -0.18/+0.18.
+  # Tried and NOT adopted: (1) plastic texture normalized by brightness (keeping the hue of the
+  # training images) with gray albedo: R/G +0.39, B/G -0.44; with per-channel albedo: R goes to the
+  # bound, and brightness does not fit together with color (+0.17); (2) an F0 texture for inox cut
+  # from 24 training images, as the top-face textures are: after fitting the median, p10/p90 get worse
+  # (linear +0.19/-0.10 becomes +0.22/-0.12; 8-bit +0.13/-0.06 becomes +0.15/-0.07), because the
+  # texture also carries the room reflections present when the training images were taken. (3) Carton:
+  # the 1.25 px/mm texture is already finer than the image (the carton face covers 1.02-1.10 px/mm at
+  # the E2 spots), so the resolution is not increased.
+  #
+  # sigma_albedo_rel is a RELATIVE deviation (a fraction of the color itself), because the measured
+  # deviation is proportional to each channel: carton deviates 9/101, 8/81, 6/56, all around 0.10. So it
+  # is the brightness that changes between images, NOT the hue, and the scene generator multiplies all
+  # three channels together: carton 0.10, plastic 0.33, wood 0.10.
+  # Checked on 05/11/2026 on E2 hard-condition frames (same 17 px block measure): within-session log
+  # brightness deviation carton 0.117 and 0.136, wood 0.130 and 0.147 (n 9-11; the 95 % confidence
+  # intervals all contain 0.10); adding the spread due to position (0.035 carton, 0.060 wood at the 6 E2
+  # positions) and due to the free light factors (0.050), the generator gives 0.117 and 0.127 at κ = 1.
+  # No contradiction, so 0.10 is kept.
+  # Anchored multiplies the color by exp(η), η ~ N(0, (κ·s)²), and each channel by exp(ξ),
+  # ξ ~ N(0, (0.2·κ·s)²): always positive. roughness + N(0, (κ·sigma_roughness)²), clamped to [0.02, 1].
+  #
+  # METAL classes (metallic 1): f0_rgb is the PHYSICAL normal-incidence reflectance (linear); the
+  # renderer multiplies it by render.reflectance_scale because the albedos of this file are that much
+  # lower than physical ones. Anchored: F0 × exp(η), η ~ N(0, (κ·sigma_f0_rel)²);
+  # roughness = r + κ·U(low - r, high - r) with roughness_range the range at κ = 1, clamped to
+  # [0.02, 1]; coat roughness N(0.30, (κ·0.05)²).
+  #   F0 FITTED on E2 frames like the dielectric classes above (p = F0 per channel; the metal coat is
+  #   part of S).
+  #   F0 is colored because it also carries the color of the environment that the mirror reflects in the
+  #   hard condition (overhead tint measured in standard light); the sampler applies one common factor,
+  #   so the hue is kept.
+  #   inox: polished 304 steel, F0 (0.5271, 0.5863, 0.4358) on the combined model (before the combined
+  #     refit (0.5287, 0.5941, 0.4528); uniform-overhead fit: (0.4968, 0.5581, 0.4254)). Relative
+  #     deviation 0.053 (0.03 / 0.57, the literature F0); roughness 0.05 within 0.02-0.10
+  #     (sharp luminaire edges on the inox mirror in training images, balanced accuracy 0.98); no coat.
+  #   metal (painted steel box): rough metal with face-mean F0 (0.2399, 0.2644, 0.2563) with
+  #     face_pattern (before the combined refit (0.2389, 0.2631, 0.2543); uniform-face fit:
+  #     (0.2428, 0.2617, 0.2663)). At roughness 0.9 the brightness is not linear in F0
+  #     (GGX multiple scattering): one render pass at F0 0.61-0.67 is 10 % brighter than the linear
+  #     model, so the solve uses r = S + a·F0·(1 + k·F0), with k = 0.40 measured from that pass; a check
+  #     pass at the final values matches the model (deviation 0.2 %). roughness 0.9 (0.8-1.0) under a
+  #     glossy coat with IOR 1.5, roughness 0.30: two lobes fit the box brightness against the angle to
+  #     the luminaire at 8 training positions (synthetic/real 1.03, rms log 0.12); a single GGX lobe
+  #     does not fit (4.1 times too bright near the luminaire). The fitted coat gives a reflectance of
+  #     0.016-0.020 = 0.04 × 0.46: an independent check of reflectance_scale.
+  # The measured image colors of the two metal classes (metal 54, 56, 56; inox 83, 88, 78) are not
+  # reflectances: used as albedo, they render inox and metal boxes 4-6 times darker than the real
+  # images.
+  materials:
+    carton:      {albedo_rgb: [0.3856, 0.2948, 0.1627], sigma_albedo_rel: 0.10, roughness: 0.85, metallic: 0.0}
+    plastic_box: {albedo_rgb: [0.0001, 0.0316, 0.1125], sigma_albedo_rel: 0.33, roughness: 0.80, metallic: 0.0}
+    wood_box:    {albedo_rgb: [0.4907, 0.4259, 0.2522], sigma_albedo_rel: 0.10, roughness: 0.80, metallic: 0.0}
+    metal_box:   {f0_rgb: [0.2399, 0.2644, 0.2563], sigma_f0_rel: 0.15, roughness: 0.90, roughness_range: [0.80, 1.0],
+                  metallic: 1.0, coat_ior: 1.5, coat_roughness: 0.30, sigma_coat_roughness: 0.05,
+                  face_pattern: {floor: 0.0, sigma_mm: [77.0, 42.4]}}
+    inox_box:    {f0_rgb: [0.5271, 0.5863, 0.4358], sigma_f0_rel: 0.053, roughness: 0.05,
+                  roughness_range: [0.02, 0.10], metallic: 1.0}
+  # TOP-FACE TEXTURES (anchored recipe only; carton, plastic, and wood only): a list of measured
+  # textures, 21-24 per mesh, cut from TRAINING-SET images with scripts/make_top_textures.py
+  # (single-object images from the class folder, top face located by fitting the projection of the
+  # caliper box through the calibrated camera to the human label; the two carton sizes separated by IoU;
+  # images with luminaire reflections on the plastic film dropped). Each texture is divided by its own
+  # mean per linear channel, so it carries only the pattern (edges, tape, lettering, wood grain, the
+  # black rim and the screws of the plastic box); the renderer multiplies it by the albedo above (with
+  # the anchored factors of the sampler) on the top face, and the side faces keep a flat color. The
+  # sampler picks one of the textures of the mesh uniformly for each object from its own stream
+  # SeedSequence([seed, index, 3]); the list (file, SHA-256) is part of generator_profile. Metal, inox,
+  # and the wide-range recipe use no texture. Limitation: the screws of the plastic box render blue
+  # instead of gray, because the pattern is multiplied per channel by the plastic albedo, whose R
+  # channel is at the bound 0.0001.
+  top_textures: models/textures/manifest.json
+  sigma_roughness: 0.08
+  # Blind: fixed wide ranges, using NONE of the measured values above: albedo (also the F0 of the
+  # metallic part) uniform per channel, metallic uniform 0-1, roughness uniform 0.02-1 (covering
+  # inox 0.02 and metal 1.0), and half of the objects get a glossy coat with IOR 1.5 and roughness
+  # uniform in the same range.
+  # albedo is an sRGB-encoded value; the renderer linearizes it and does NOT multiply by
+  # render.reflectance_scale, even when the object draws metallic (unlike the anchored F0 above, which
+  # is multiplied by 0.46). The wide-range metal F0 therefore spans 0-0.89 linear and still covers the
+  # anchored F0 after multiplication (0.11-0.26 linear, fitted 06/11/2026).
+  # Floor 0: the plastic R channel fitted on E2 frames is 0.0001, below 0.05, so a floor of 0.05
+  # leaves the real color of the plastic class outside the wide range.
+  blind_albedo_range: [0.0, 0.95]
+  blind_roughness_range: [0.02, 1.0]
+  blind_coat_probability: 0.5
+
+distractors:
+  count_range: [0, 3]            # anchored: few distractors (the real cell is tidy)
+  blind_count_range: [0, 5]
+  size_range_mm: [20.0, 80.0]
+
+exposure:
+  # Session exposure: each scene gets a gain g, log-uniform in gain_range, that multiplies sensor.gain.
+  # A FREE factor: drawn alike in both recipes, at every κ, in every E5 arm (κ only widens the
+  # light/color around the profile), from its own stream SeedSequence([seed, index, 2]).
+  # Why a gain: three empty-table checks gave linear image means of 0.016/0.022/0.033 (AE does not hold
+  # the image level), while the noise follows the level as it does with a gain: 2.03 at luma 21.5 and
+  # 2.54 at 30.3 (ratio 1.25; gain model 1.26, light change 0.93). AE is not simulated from content:
+  # holding the image mean would make images with objects (objects covering the white cards) brighter
+  # than the check images. Range: the check accepts 10-45 for each table half (taken from 110 images
+  # WITH objects); with the profile colors of the two table halves at g = 1, the upper half reaches 10
+  # at 0.43 and the lower half reaches 45 at 2.90 (hard_profile.admitted_gain_range; a test re-checks
+  # the match after every profile fit).
+  gain_range: [0.43, 2.90]
+  check_luminance: [10.0, 45.0]
+  reference_upper_rgb: [0.0537, 0.0937, 0.0635]   # (13.7, 23.9, 16.2)/255, profile at g = 1
+  reference_lower_rgb: [0.0773, 0.1059, 0.0816]   # (19.7, 27.0, 20.8)/255
+
+# Sections read by the renderer (src/synthgen/render_blenderproc.py through hard_profile.py).
+# The sampler schema (anchored_config.py) ignores these keys.
+
+render:
+  # Every batch of every arm renders with THIS SAME setup; render_manifest.json records it, and two arms
+  # that differ here must not be compared (hard_profile.check_arms_match: within a package and between
+  # the two E4 arms at packaging; the E3 and E5 arms with scripts/check_render_arms.py). 24 samples/px
+  # (16-28 s/image on an MX150); --samples is only for test runs,
+  # since the sample count actually used is written to the manifest.
+  samples: 24
+  denoiser: INTEL              # BlenderProc default (OIDN through the compositor)
+  noise_threshold: 0.01        # BlenderProc default (adaptive sampling)
+  # The BlenderProc default is glossy 0 and total 3: mirror surfaces reflect nothing, so the inox box
+  # comes out black. 4 glossy bounces are enough for the inox box to mirror the table, the cards, and
+  # the neighboring box, which mirrors it back.
+  diffuse_bounces: 3
+  glossy_bounces: 4
+  max_bounces: 8
+  transmission_bounces: 0
+  transparent_max_bounces: 8
+  # No tone mapping: sensor_model applies the standard sRGB curve to the linear image (EXR), not the
+  # Filmic transform of BlenderProc.
+  view_transform: Standard
+  # Converts the PHYSICAL specular reflectance to the albedo scale of this file: the metal F0, the
+  # dielectric specular layer (F0 0.04), and the coat weight are all multiplied by this value. The
+  # albedo scale takes the bare standard table as its origin (0.305 linear); the physical table is 0.66
+  # IF the white cards are paper with reflectance 0.85 (an assumption, not measured): cards/bare table
+  # 1.29 (standard check image e2-std-2, R/B swap corrected), 0.85 / 1.29 = 0.66, and
+  # 0.305 / 0.66 = 0.46. Paper of 0.80-0.90 gives 0.44-0.49. Independent check: the fitted coat of the
+  # metal box comes out at 0.016-0.020 = 0.04 × 0.46.
+  reflectance_scale: 0.46
+
+sensor:
+  # Sensor model (src/synthgen/sensor_model.py): y = gain * white_balance * x, noise with variance
+  # gain*shot_noise*y + gain^2*read_noise in the linear domain, noise grain blurred with a Gaussian of
+  # grain_sigma_px and renormalized, then the sRGB curve and 8-bit rounding.
+  # gain 1 = the auto-exposure state of the condition check, in which every value here was fitted; each
+  # scene multiplies it by the exposure gain exposure.gain of its spec (exposure section).
+  gain: 1.0
+  # Camera white balance in the hard condition, relative to the standard-condition scale: fitted so that
+  # the white cards render with the card color measured on the two condition-check images, sRGB
+  # (96.9, 98.8, 92.5) over 255 (median of the card-area blocks), under the nominal light (green-tinted
+  # overhead carrying 0.487 of the irradiance). The G channel stays at 1; the overall brightness is in
+  # lighting.anchor_irradiance.
+  white_balance_rgb: [1.1644, 1.0, 1.0169]
+  # SINGLE-frame noise, measured on the e2-target-2 condition-check images. Each check image is the
+  # mean of 10 frames, so the difference of two checks 10 s apart cancels the texture of the sheet.
+  # check_1 and check_2 are compared with the third check, on flat pixels that the overlay leaves
+  # untouched. In the Zenodo record, check_1 and check_2 are in
+  # DTwinGP7-data/cell/sessions/e2-target-2/empty_table_check/earlier_checks/, and the third check
+  # is empty_table.png (frame) with checked_regions.png (overlay) in empty_table_check/.
+  # Half the variance of the difference, minus the 8-bit rounding part, times 10 is the single-frame
+  # variance. Measure: standard deviation of the residual after subtracting the 7x7 block mean
+  # (sensor_model.highpass_noise_std). Result 2.13 at luma 23 (sheet) and 2.37 at luma 111 (cards).
+  # shot_noise is fitted so that the sheet of the profile comes out at exactly 2.13 (luma 19.9 on the
+  # fitted image). Fitting both levels together drives read_noise to 0: the real noise does not decrease
+  # toward the dark end, while photon noise through the sRGB curve is almost flat, so the card level
+  # comes out at 1.62 instead of 2.37 (32% low).
+  shot_noise: 0.000462
+  read_noise: 0.0
+  # Noise grain: the residual of the difference of two checks correlates 0.644 with the neighboring
+  # pixel (rounding part compensated); a 0.924 px Gaussian blur reproduces that correlation.
+  grain_sigma_px: 0.924
+
+hard_profile:
+  # Image condition of every E3-E5 trial (novel_background_dim): green sheet covering the table, dimmed
+  # light, 21 white position cards, black strip across the table, table edges and the surrounding cell.
+  # Shared by both recipes: the sampler draws the sheet color (background.anchor_albedo_rgb) and the
+  # light around the values fitted here; the static elements stay as measured. Every value is fitted
+  # with scripts/fit_hard_profile.py, ONLY on empty-table images of the condition check, never on trial
+  # or test images.
+  # Geometry: pinhole camera + T_base_camera.npy (hand-eye calibration solved with distortion = 0),
+  # back-projected onto the table top at z 593.9 mm; base frame, mm. The two sessions differ by less
+  # than 1.5 mm; the mean is used.
+  table:
+    # Table-top corners: near-left, near-right, far-right, far-left. The near edge (robot side) and the
+    # two side edges are fitted as straight lines in the image (error 0.4-2.4 px); the table is 1000 mm
+    # wide, ~0.8 deg off the base axes. The far edge is outside the image (the image only reaches
+    # x ~1015): set 100 mm past the last image row.
+    corners_mm: [[257.0, -467.8], [240.8, 529.6], [1125.9, 543.8], [1125.9, -462.4]]
+    # Albedo of the part of the table below the strip (away from the robot) = albedo of the upper
+    # part * this ratio, per channel, in linear light. Same kind of sheet, but below the strip it images
+    # less green and brighter (G share 0.398 and 0.398 against 0.449 and 0.453; brightness 22.1 and 26.1
+    # against 17.7 and 22.1). Fitted like anchor_albedo_rgb on the blocks of the lower half: sRGB
+    # (19.7, 27.0, 20.8) over 255; the fitted image gives a G share of 0.400 and brightness 24.1. Under
+    # the nominal light the far panel luminaires already light the lower half more strongly, so the
+    # ratio is smaller (point-light version: 1.53, 1.15, 1.34); the rest of the lighting difference
+    # between the two table halves is still folded in here, because the luminaire placement cannot be
+    # measured.
+    lower_sheet_ratio: [1.259, 0.9616, 1.0992]
+  strip:
+    # Black strip (black tape) across the table: center line through two points, 12.1 mm wide (width at
+    # half depth of the image column profile, 11 px).
+    centre_line_mm: [[760.6, -415.2], [750.4, 466.7]]
+    width_mm: 12.1
+    # Fitted on the core of the strip (±2 px around the center line in the image, u 240-1040): median
+    # sRGB (8.0, 12.0, 6.5) over 255, mean of the two sessions. It is an EFFECTIVE albedo: the strip is
+    # 11 px wide, so the optics blur it into the sheet on both sides, and the tape is glossy.
+    albedo_rgb: [0.0686, 0.0982, 0.0658]
+  cards:
+    # In the hard condition the cards form 7 continuous COLUMNS of white paper (3 cards per column), not
+    # 21 separate 48 mm squares as in the standard condition: measured on two images, each column is
+    # 159.8 mm (along x) x 56.8 mm (along y). Column centers: y from
+    # config/pose_lists/hard_v2.csv.cards.txt (measured deviation <= 1.6 mm); x 572.7 measured (the card
+    # file says 575: the columns sit 2.3 mm closer to the robot, within the hand-placement tolerance).
+    size_mm: [159.8, 56.8]
+    centres_mm: [[572.7, -160.0], [572.7, -100.0], [572.7, -40.0], [572.7, 20.0],
+                 [572.7, 80.0], [572.7, 140.0], [572.7, 200.0]]
+    # Albedo tied to the scale. The STANDARD condition-check image of e2-std-2 (28/10/2026, bare table,
+    # 21 separate 48 mm cards; in the Zenodo record as
+    # DTwinGP7-data/cell/sessions/e2-std-2/empty_table_check/empty_table.png) gives cards / bare table =
+    # (1.199, 1.324, 1.259) per channel, linear (36 mm block in the middle of each card, print included,
+    # against the bare table around the card block). This ratio is multiplied by the bare standard table
+    # (background.standard_table_rgb), then sRGB-encoded. That image is used only for this ratio, and it
+    # was saved with the R and B channels swapped (the yellow emergency-stop housing comes out blue);
+    # fit_hard_profile.read_rgb swaps them back.
+    # The light is fitted so that the rendered image gives a card brightness of 97.5 (see lighting).
+    albedo_rgb: [0.6385, 0.6721, 0.6528]
+  surround:
+    # Outside the table edges it is NOT dark: in the empty-table images the left side is 30-55 at the
+    # top and 6-25 at the bottom (cables, aluminum frame, emergency stop), the right side is a bright
+    # wall at 24-73, and the robot side 23-37, while the sheet is only 17-27. Model: three planes just
+    # below the table top, one color per side.
+    depth_mm: 5.0
+    extent_mm: 3000.0
+    # Fitted on the median color of each side (8 px from the table edge; robot side: the rows above the
+    # near edge), mean of the two sessions: left (17.4, 11.2, 12.1), right (42.7, 47.2, 41.7), robot
+    # side (25.2, 23.6, 15.6) over 255.
+    left_albedo_rgb: [0.1308, 0.1002, 0.11]
+    right_albedo_rgb: [0.2865, 0.3278, 0.3028]
+    near_albedo_rgb: [0.1925, 0.1911, 0.1445]
+  # No environment section: the overhead (world) comes with each spec (lighting section, spec
+  # environment.radiance_rgb).
+  overhead:
+    # SHAPE of the overhead over directions (hard_profile.overhead_shape), a static part of the profile
+    # like the sheet and the cards, for every spec of BOTH recipes: radiance in direction w = uniform
+    # radiance of the spec × exp(gradient_x · clip(w_x, clip_x)) / N, with w_x the x (base) component of
+    # the unit direction vector; N = 0.8988 keeps the irradiance on a horizontal surface, so the light
+    # level, the sheet, the cards, and the diffuse classes already fitted on it do not change. MEASURED
+    # on 06/11/2026 on THE REFLECTED IMAGE ITSELF in the inox mirror face in the hard E2 pick-trial
+    # frames (e2-target-1, e2-target-2, 79 unstacked inox rows): each top-face pixel reflects the camera
+    # ray in a known direction (plane at table z + 40 mm, T_base_camera); regression of the median log
+    # face brightness (relative to the sheet in the same frame) on the mean reflected direction of the
+    # face: 1.84 ± 0.30 along t_x, -0.01 ± 0.10 along t_y (dropped), i.e. inox gets 0.27 log brighter
+    # per 100 mm of object x; a uniform overhead gives 0 (inox renders flat, 5.5 along x). The two
+    # sessions separately: 2.15 and 1.53. clip_x = p1-p99 of the directions the mirror sees (outside
+    # that range there is no data; the boundary value is held). A test render gives a log slope within
+    # one inox face of 1.832. The mottling of inox is NOT caused by the overhead: the smooth model does
+    # not reduce the within-face deviation (0.256 to 0.253); it comes from marks on the mirror surface.
+    gradient_x: 1.84
+    clip_x: [-0.257, 0.063]

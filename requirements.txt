@@ -1,0 +1,57 @@
+# For the machine that runs the cell (next to the robot, usually Windows).
+# Used to build the cell, capture the dataset, run hand-eye calibration, and run
+# the pick-and-place experiments (YOLO inference with trained weights).
+#
+# Model training runs on a separate Linux GPU machine (see src/training/); this
+# machine only runs inference with .pt/.onnx weight files.
+#
+# Install:  pip install -r requirements.txt
+# Python 3.10+ is required.
+
+# Config and math
+pydantic>=2.0.0            # Config validation (cell_layout YAML schema)
+pyyaml>=6.0                # YAML parsing
+numpy>=1.24.0              # Pose math, kinematics, numerical computing
+
+# Optional: FK/IK comparison with RoboDK
+# Needed only for scripts/13_verify_vs_robodk.py and scripts/17_compare_fk_ik.py,
+# which check the client URDF FK and IK against RoboDK SolveFK/SolveIK. Motion and
+# viewports do not use RoboDK (Open3D or Qt/VTK in sim, HSE on the real robot).
+# robodk>=5.5.0
+
+# Perception: inference with trained weights
+ultralytics>=8.1.0         # Loads .pt/.onnx files and runs YOLOv8-seg inference
+opencv-python>=4.8.0       # Image processing, ChArUco calibration
+# `pip install ultralytics` pulls in the CPU build of torch. For GPU inference
+# on this machine, install the CUDA build of torch first:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
+
+# Camera (RealSense D455)
+# If `pip install pyrealsense2` fails (or no D455 is attached), comment out
+# the line below and reinstall; sim and tests still run without it.
+pyrealsense2>=2.54.0
+
+# Desktop app (scripts/16_app_qt.py); several tests import its modules too
+PyQt6>=6.12.0
+pyvista>=0.49.0            # VTK viewport (installs vtk)
+pyvistaqt>=0.13.0
+
+# Open3D viewport of the experiment script: the simulated cell without --headless
+# and the mirror of the real robot. Prebuilt wheels exist for Windows. Headless
+# simulation and the tests run without it.
+open3d>=0.18.0
+
+# Analysis and logging
+pandas>=2.0.0              # Analysis of experiment results
+scipy>=1.11.0              # Exact binomial test (McNemar) and optimizers
+matplotlib>=3.7.0          # Figures
+
+# Optional: mesh tools (scripts/gen_primitive_meshes.py and
+# scripts/convert_glb_to_stl.py)
+# trimesh
+
+# Development and testing
+pytest>=7.4.0
+pytest-mock>=3.11.0
+pytest-cov>=4.1.0
+pymupdf>=1.28.0            # Optional: one touch-test test renders the ChArUco board PDF

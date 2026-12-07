@@ -1,0 +1,160 @@
+# Cell layout for REAL ROBOT mode: the physical cell that the digital twin shows.
+#
+# The GP7 stands on a 300 mm pedestal, the worktable is centered at X = 700 mm, and the
+# Intel RealSense D455 looks down on the table from above. Specific to the real robot:
+#   - camera.type: "real" (the physical D455)
+#   - robot_connection: the controller IP; motion goes over HSE (see below)
+#   - max_speed_percent / acceleration_percent: safety limits for the real robot
+#
+# Before use:
+#   1. YRC1000 controller powered on and connected over Ethernet
+#   2. PC and controller on the same subnet (e.g. 192.168.1.x)
+#   3. The YRC1000 IP answers ping
+#   4. High Speed Ethernet Server function enabled on the YRC1000
+#   5. RoboDK is not needed at run time: the 3D viewport is Open3D (or Qt/VTK in
+#      scripts/16_app_qt.py), and motion goes over HSE UDP (MotomanHSEBackend). RoboDK is
+#      optional and used only to verify FK/IK (scripts 13 and 17).
+#   6. TOOL01 set up on the teach pendant (for --ik-source yrc)
+#
+# When a physical cell differs from this layout (e.g. no pedestal, table elsewhere), copy
+# this file to a separate variant and re-measure the poses for that cell.
+
+metadata:
+  version: "1.0.0-real"
+  last_modified: "2026-05-20"
+  author: "DTwinGP7"
+  notes: |
+    Config for the REAL GP7 + YRC1000.
+    Robot on a pedestal, table at X=700, camera 700mm above the table.
+
+
+# Robot
+robot:
+  name: "Yaskawa GP7"
+  source: "library"
+  library_name: "Yaskawa-GP7.robot"
+
+  # J1 at Z=630 = top of the pedestal (300mm) + built-in stand (~330mm). The physical
+  # cell must put the robot on a 300mm pedestal to match this config. If the robot is
+  # bolted straight to the floor, delete robot_pedestal and set pose.xyz_mm to [0, 0, 0].
+  pose:
+    xyz_mm: [0, 0, 630]
+    rpy_deg: [0, 0, 0]
+
+  home_joints_deg: [1.97, 2.26, -4.99, -181.93, 41.7, -90.35]
+
+
+# Floor
+floor:
+  mesh: "models/floor.stl"
+  pose:
+    xyz_mm: [300, 0, 0]
+    rpy_deg: [0, 0, 0]
+  color_rgb: [0.82, 0.82, 0.86]
+
+
+# Worktable
+worktable:
+  mesh: "models/worktable.stl"
+  pose:
+    xyz_mm: [700, 0, 0]
+    rpy_deg: [0, 0, 90]
+  color_rgb: [0.52, 0.55, 0.58]
+
+
+# Robot pedestal (raises the robot by 300mm)
+robot_pedestal:
+  mesh: "models/pedestal.stl"
+  pose:
+    xyz_mm: [0, 0, 0]
+    rpy_deg: [0, 0, 0]
+  color_rgb: [0.4, 0.4, 0.4]
+
+
+# Camera (physical D455)
+camera:
+  type: "real"                            # physical D455 (not the virtual Cam2D)
+  model: "Intel RealSense D455"
+  pose:
+    xyz_mm: [700, 0, 1200]                # 700mm above the table top (D455 sweet spot)
+    rpy_deg: [180, 0, 0]                  # looking down
+  intrinsics:
+    fov_deg: 87
+    focal_length_mm: 1.93
+    size_px: [1280, 720]
+
+
+# Gripper
+gripper:
+  name: "TwoFingerGripper"
+  mesh: "models/gripper.stl"
+  # Measured with a ruler on 24/09/2026: flange to the lower edge of the black jaw pad, with
+  # the aluminum bracket and the jaws fully mounted. Enter exactly this value as tool 1 on
+  # the pendant. If refitting the bracket shifts it up or down, measure again and update both.
+  tcp_offset_xyz_mm: [0, 0, 178]
+  tcp_offset_rpy_deg: [0, 0, 0]
+
+
+# Reference frames
+frames:
+  - name: "WorkpieceArea"
+    pose:
+      xyz_mm: [700, 0, 500]
+      rpy_deg: [0, 0, 0]
+
+  - name: "PlaceZone"
+    pose:
+      xyz_mm: [700, 120, 500]
+      rpy_deg: [0, 0, 0]
+
+  - name: "CalibrationTarget"
+    pose:
+      xyz_mm: [700, 0, 510]
+      rpy_deg: [0, 0, 0]
+
+
+# Object templates
+objects:
+  - name: "tray"
+    mesh: "models/objects/tray.stl"
+    visible: false
+    parent_frame: "WorkpieceArea"
+    pose:
+      xyz_mm: [0, -120, 0]
+      rpy_deg: [0, 0, 0]
+
+  - name: "bottle"
+    mesh: "models/objects/bottle.stl"
+    visible: false
+    parent_frame: "WorkpieceArea"
+    pose:
+      xyz_mm: [0, 0, 0]
+      rpy_deg: [0, 0, 0]
+
+  - name: "cup"
+    mesh: "models/objects/cup.stl"
+    visible: false
+    parent_frame: "WorkpieceArea"
+    pose:
+      xyz_mm: [0, 120, 0]
+      rpy_deg: [0, 0, 0]
+
+  - name: "bolt"
+    mesh: "models/objects/bolt.stl"
+    visible: false
+    parent_frame: "WorkpieceArea"
+    pose:
+      xyz_mm: [60, 60, 0]
+      rpy_deg: [0, 0, 0]
+
+
+# Real robot connection
+robot_connection:
+  # Motion always goes through MotomanHSEBackend (HSE, UDP 10040). enabled is informational:
+  # it is only validated (true requires ip) and printed, and it starts no driver.
+  enabled: false                          # informational; true requires ip
+  ip: "192.168.1.100"                     # set to the actual YRC1000 IP (= default for --hse-ip)
+  port: 80                                # cosmetic; HSE actually uses UDP 10040
+  driver: "Motoman"                       # cosmetic; records the brand, no driver is called
+  max_speed_percent: 5                   # safety: speed limited to 5% on the real robot
+  acceleration_percent: 50                # safety: 50% acceleration

@@ -1,0 +1,15 @@
+[project]
+name = "dtwingp7"
+version = "1.0.0"
+description = "Vision-guided pick-and-place cell with a Yaskawa GP7, its digital twin, synthetic training data and YOLOv8 detection"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = "-v --tb=short"
+# pythonpath = project root, so that `from src.xxx import ...` works
+pythonpath = ["."]
+markers = [
+    "hardware: tests that need the D455 camera or the robot",
+]

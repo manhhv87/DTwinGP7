@@ -1,0 +1,44 @@
+# Image-condition check before a session (scripts/29_check_condition.py,
+# src/perception/condition_check.py). Mean of 10 frames from the cell camera after 5 s of exposure
+# settling, with the table set up as for the run but without parts.
+#
+# Areas in pixels on the 1280x720 frame of the fixed camera (valid only while the camera has not
+# moved): upper and lower half of the table top in the image, as in the two hard-condition sample
+# images (there is only one table; the halves are split by the seam across the middle of the
+# image); the position-card block in the upper half is left out, because the reference images were
+# taken before the cards were taped down.
+upper_area: [230, 1080, 30, 455]    # x0, x1, y0, y1
+lower_area: [230, 1080, 495, 700]
+cards: [430, 845, 220, 400]
+
+# Hard condition = green background covering the whole table + low light, as in the novelbg_dim
+# image set (110 images, 27/08/2026) on which the detector was evaluated. Measured on block_px
+# squares (each a mean of about 1000 pixels), not per pixel: at this brightness the color of a
+# single pixel is mostly noise, and results jumped between runs (02/11/2026).
+#
+# min_green_share = threshold on the median G/(R+G+B) of each half.
+#   Upper half (where parts are placed): 0.38. Reference set 0.388 to 0.473 with the parts still
+#   on the table, 0.410 to 0.493 with the parts removed by depth.
+#   Lower half: 0.345. Reference set 0.415 to 0.490, but no parts are placed there; on 02/11/2026
+#   the surface measured 0.355 just below the black strip and 0.401 just above it:
+#   a sharp step at the strip, although both sides are the same kind of sheet and adjusting the
+#   lights raised both sides together; the cause is unknown. This threshold only confirms a green
+#   tint (neutral gray is 0.333); a bare (white) table is detected by bare_*, not by color.
+# luminance = median brightness of each half. Reference 11.0 to 42.6 (computed with this code on
+#   the 110 images).
+# bare_* = a block counts as bare table when it is brighter than bare_relative_brightness times
+#   the brightness of the white cards in the same frame (independent of exposure); on 29/10/2026
+#   the bare part of the table was 1.14 times as bright as the cards and the sheet 0.17 times; on
+#   02/11/2026 the sheet was 0.20 and 0.24 times.
+#
+# Re-check: all 110 reference images pass color and brightness, even with the parts still on the
+# table; 345 well-lit green-background images, 2010 standard images, 220 oblique-light images, and
+# 28 empty-table images all fail. 229 of 811 low-light images on the plain background pass color
+# and brightness: those images have no cards, so only bare_* can reject them, and bare_* has been
+# checked on only one real frame (29/10/2026).
+hard:
+  block_px: 32
+  min_green_share: {upper_area: 0.38, lower_area: 0.345}
+  luminance: [10.0, 45.0]
+  bare_relative_brightness: 0.5
+  max_bare_share: 0.05
