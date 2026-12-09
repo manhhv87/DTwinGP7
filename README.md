@@ -166,6 +166,10 @@ YOLOv8s-seg and are licensed under the AGPL-3.0. The GP7 link meshes in `models/
 from the ROS-Industrial package `motoman_gp7_support` and keep its BSD-3-Clause license (see
 `models/gp7_links/LICENSE`).
 
+## Funding
+
+This research was funded by the research project QG.26.111 of Vietnam National University, Hanoi.
+
 ## Citation
 
 If you use this software, please cite the article above and the data record:
