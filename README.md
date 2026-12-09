@@ -169,5 +169,5 @@ from the ROS-Industrial package `motoman_gp7_support` and keep its BSD-3-Clause 
 ## Citation
 
 If you use this software, please cite the article above and the data record:
-Pham MQ, Pham TM, Do N, Hoang MV (2026) DTwinGP7-data, version 1.0.0. Zenodo.
+Pham MQ, Jung SC, Pham TM, Do N, Hoang MV (2026) DTwinGP7-data, version 1.0.0. Zenodo.
 https://doi.org/10.5281/zenodo.24936049
